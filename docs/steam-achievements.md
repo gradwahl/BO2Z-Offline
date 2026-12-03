@@ -1,0 +1,56 @@
+# Steam achievement integration — draft implementation
+
+This fork preserves the original game's Steam API and native achievement rules.
+This first stage adds **opt-in, read-only compatibility diagnostics**, not an
+achievement unlocker. Native BO2 achievement generation and Steam's normal
+storage/synchronization remain responsible for awards. No VAC, ownership,
+authentication, executable fingerprint or networking checks are changed by
+this patch. Public matchmaking remains out of scope.
+
+## Enable and verify
+
+1. Build the Win32 release from this branch and run the existing CTest suite.
+2. Create an empty file called `steam-achievement-diagnostics.enabled` in
+   `BO2Z-Offline/data/` next to the publisher resources. Remove the file to
+   disable diagnostics on the next launch.
+3. Launch through the existing launcher, with a legitimately owned copy.
+   Confirm the local backend starts and the solo lobby is available.
+4. Review `BO2Z-Offline/BO2Z-Offline.log`. Every five seconds the diagnostic
+   may sample the already initialized Steam context; it logs only when
+   state or counts change. It does not record Steam IDs or achievement names.
+5. Record the initial Steam profile achievement count, complete a previously
+   locked solo achievement through normal gameplay, end the match normally,
+   exit, and reconnect Steam if it was offline. Compare the Steam profile
+   with the initial count. A readable cache or local count change alone is
+   not proof of a server-side unlock.
+6. Repeat for Steam online/offline mode where the game allows it. Stop if
+   Steam or the game rejects the session; do not override the rejection.
+
+## Status interpretation
+
+- **Unsupported Steamworks exports:** the retail DLL lacks the exact modern
+  flat exports needed by this observer. Older Steamworks interfaces may
+  exist; do not replace the DLL or guess its ABI. This status does not imply
+  the native game cannot award achievements.
+- **Wrong Steam app context:** not Zombies (Steam App ID 212910); no query.
+- **Achievement cache not ready / partial:** the game has not made all
+  achievement states readable; a failed query is never interpreted as locked.
+- **Achievement cache readable:** count and locally observed unlocked state
+  are readable, but native award and server-side synchronization are untested.
+
+## Remaining work before claiming support
+
+- Verify the actual retail `steam_api.dll` exports and compatible native
+  interface on the supported game build. The older DLL may not expose the
+  flat API used by this draft.
+- Run a controlled live gameplay test and confirm native achievement state
+  changes and Steam synchronization. If the native game does not award
+  achievements in solo offline mode, investigate the game's normal award
+  conditions before designing any supported integration.
+- Validate no regressions in normal launch, profile isolation and shutdown.
+- Obtain maintainer review before shipping. This draft has no proof that
+  Steam achievements unlock, nor any claim of compatibility with banned
+  accounts.
+
+References: [Steamworks ISteamUserStats](https://partner.steamgames.com/doc/api/ISteamUserStats)
+and [Valve's versioned flat API declarations](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/steam/steam_api_flat.h).

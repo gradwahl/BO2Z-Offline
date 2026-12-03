@@ -20,6 +20,10 @@ The launcher asks Steam to start the original Zombies executable, then attaches 
 
 BO2Z-Offline is for **offline Zombies Solo**. It does not provide public matchmaking, multiplayer LAN, cloud synchronization, or worldwide leaderboards. It is separate from the BO2 VR mod.
 
+## Experimental Steam achievement diagnostics
+
+This fork includes an opt-in, read-only achievement compatibility probe. It does not award achievements or establish that offline gameplay unlocks them. See [Steam achievement integration draft](docs/steam-achievements.md) for activation, interpretation, and a live verification checklist.
+
 ## Your online and offline saves
 
 Offline play starts a **separate save**. Your online rank, banked points, and other progress may look missing offline, but they are not erased. Offline rank and progress persist between offline sessions in `BO2Z-Offline/data/offline-profiles/<SteamID>/`. Launch Zombies normally through Steam to use your original online profile. The two profiles never merge or overwrite one another. Each Steam account has its own offline folder.
