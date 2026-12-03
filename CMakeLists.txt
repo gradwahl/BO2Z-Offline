@@ -27,9 +27,14 @@ set_target_properties(BO2ZOfflineLauncher PROPERTIES OUTPUT_NAME "BO2Z-Offline-L
 target_compile_definitions(BO2ZOfflineLauncher PRIVATE UNICODE _UNICODE)
 target_link_libraries(BO2ZOfflineLauncher PRIVATE gdiplus ole32 shell32 comctl32 bcrypt)
 set(Z external/zlib)
+# Generate the default configuration from the vendored zlib template.
+# zconf.h is intentionally ignored upstream; keep generated files out of source.
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/rank_zlib_config")
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/${Z}/zconf.h.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/rank_zlib_config/zconf.h" COPYONLY)
 add_library(rank_zlib STATIC ${Z}/adler32.c ${Z}/crc32.c ${Z}/deflate.c ${Z}/trees.c
   ${Z}/zutil.c ${Z}/inflate.c ${Z}/inftrees.c ${Z}/inffast.c ${Z}/compress.c)
-target_include_directories(rank_zlib PUBLIC ${Z})
+target_include_directories(rank_zlib PUBLIC ${Z} "${CMAKE_CURRENT_BINARY_DIR}/rank_zlib_config")
 target_link_libraries(bo2offlineop PRIVATE rank_zlib advapi32)
 enable_testing()
 add_executable(dw_backend_tests tests/dw_backend_tests.cpp ${BACKEND})
