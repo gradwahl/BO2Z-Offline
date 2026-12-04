@@ -540,8 +540,9 @@ DWORD WINAPI DiagnosticsThread(void*) {
             if (achievementDiagnostics && steamInitialized) {
                 const auto snapshot = achievements::ReadNativeSnapshot();
                 if (!lastAchievementSnapshot || snapshot != *lastAchievementSnapshot) {
-                    Log("steam-achievements: %s total=%u readable=%u unlocked=%u (local cache only)",
-                        achievements::StateName(snapshot.state), snapshot.total, snapshot.readable, snapshot.unlocked);
+                    Log("steam-achievements: %s interface=%s total=%u readable=%u unlocked=%u (local cache only)",
+                        achievements::StateName(snapshot.state), achievements::InterfaceName(snapshot.interface),
+                        snapshot.total, snapshot.readable, snapshot.unlocked);
                     lastAchievementSnapshot = snapshot;
                 }
             }

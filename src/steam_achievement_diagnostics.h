@@ -7,15 +7,24 @@ constexpr std::uint32_t kZombiesAppId = 212910;
 constexpr std::uint32_t kMaxAchievements = 1024;
 
 enum class State { Unavailable, WrongApp, Pending, InvalidSchema, Partial, Ready };
+enum class Interface { Unknown, ModernFlat, Legacy011 };
+inline const char* InterfaceName(Interface value) noexcept {
+    switch (value) {
+    case Interface::ModernFlat: return "modern-flat";
+    case Interface::Legacy011: return "legacy-011/005";
+    default: return "unknown";
+    }
+}
 
 struct Snapshot {
     State state = State::Unavailable;
     std::uint32_t total = 0;
     std::uint32_t readable = 0;
     std::uint32_t unlocked = 0;
+    Interface interface = Interface::Unknown;
     bool operator==(const Snapshot& b) const noexcept {
         return state == b.state && total == b.total &&
-            readable == b.readable && unlocked == b.unlocked;
+            readable == b.readable && unlocked == b.unlocked && interface == b.interface;
     }
     bool operator!=(const Snapshot& b) const noexcept { return !(*this == b); }
 };

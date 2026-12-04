@@ -28,10 +28,12 @@ this patch. Public matchmaking remains out of scope.
 
 ## Status interpretation
 
-- **Unsupported Steamworks exports:** the retail DLL lacks the exact modern
-  flat exports needed by this observer. Older Steamworks interfaces may
-  exist; do not replace the DLL or guess its ABI. This status does not imply
-  the native game cannot award achievements.
+- **Unsupported Steamworks exports:** neither the modern flat exports nor the
+  guarded legacy adapter matched. This does not imply the native game cannot
+  award achievements. Do not replace the DLL or guess its ABI.
+- **interface=legacy-011/005:** the read-only adapter for the observed retail
+  2012 Steam DLL was selected. Its guard checks PE timestamp, architecture,
+  export counts and accessor RVAs. These are ABI indicators, not a file hash.
 - **Wrong Steam app context:** not Zombies (Steam App ID 212910); no query.
 - **Achievement cache not ready / partial:** the game has not made all
   achievement states readable; a failed query is never interpreted as locked.
@@ -40,9 +42,10 @@ this patch. Public matchmaking remains out of scope.
 
 ## Remaining work before claiming support
 
-- Verify the actual retail `steam_api.dll` exports and compatible native
-  interface on the supported game build. The older DLL may not expose the
-  flat API used by this draft.
+- Live-test the legacy adapter on the observed retail DLL (`503D489B`,
+  `STEAMUSERSTATS_INTERFACE_VERSION011`, `SteamUtils005`). The initial runtime
+  report established that modern flat exports are absent; the new adapter
+  has not yet been tested against real Steam.
 - Run a controlled live gameplay test and confirm native achievement state
   changes and Steam synchronization. If the native game does not award
   achievements in solo offline mode, investigate the game's normal award
@@ -54,3 +57,5 @@ this patch. Public matchmaking remains out of scope.
 
 References: [Steamworks ISteamUserStats](https://partner.steamgames.com/doc/api/ISteamUserStats)
 and [Valve's versioned flat API declarations](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/steam/steam_api_flat.h).
+
+Historical interface layouts: [ISteamUserStats011](https://github.com/SteamRE/open-steamworks/blob/master/Open%20Steamworks/ISteamUserStats011.h) and [ISteamUtils005](https://github.com/SteamRE/open-steamworks/blob/master/Open%20Steamworks/ISteamUtils005.h). The adapter contains only read-only method calls, not the full headers.
