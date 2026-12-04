@@ -149,3 +149,7 @@ unofficial binaries or altering Steam's restrictions.
 
 See [Valve's Spacewar example](https://partner.steamgames.com/doc/sdk/api/example)
 and [Steamworks API overview](https://partner.steamgames.com/doc/sdk/api).
+
+### Live reference result (December 4)
+
+The first Windows run initialized AppID 480 online and delivered both asynchronous call results without I/O errors. Current player count succeeded; global achievement percentages did not meet the success check. SDK payload sizes of 24, 16 and 152 bytes matched the legacy layout assumptions but do not prove full ABI compatibility. The reference now logs raw EResult and game ID when available, plus separate delivery indicators. Rebuild just the standalone tool. No game binaries, account restrictions or achievement state are changed. The sample's global stats result does not establish the cause of BO2's offline achievement behavior.

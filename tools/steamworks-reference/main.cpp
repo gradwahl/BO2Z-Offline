@@ -14,6 +14,7 @@ class Reference {
 public:
     bool playersDone = false, playersOK = false;
     bool percentagesDone = false, percentagesOK = false;
+    bool playersDelivered = false, percentagesDelivered = false;
     bool Start() {
         const auto players = SteamUserStats()->GetNumberOfCurrentPlayers();
         const auto percentages = SteamUserStats()->RequestGlobalAchievementPercentages();
@@ -36,16 +37,26 @@ private:
     CCallResult<Reference, GlobalAchievementPercentagesReady_t> percentagesResult;
     void OnPlayers(NumberOfCurrentPlayers_t* event, bool ioFailure) {
         playersDone = true;
+        playersDelivered = true;
         playersOK = !ioFailure && event && event->m_bSuccess != 0;
         std::cout << "players callback received; success=" << playersOK
                   << " ioFailure=" << ioFailure << '\n';
     }
     void OnPercentages(GlobalAchievementPercentagesReady_t* event, bool ioFailure) {
         percentagesDone = true;
+        percentagesDelivered = true;
         percentagesOK = !ioFailure && event && event->m_nGameID == kExampleApp &&
                         event->m_eResult == k_EResultOK;
         std::cout << "global achievement percentages callback received; success="
-                  << percentagesOK << " ioFailure=" << ioFailure << '\n';
+                  << percentagesOK << " ioFailure=" << ioFailure;
+        if (event && !ioFailure) {
+            std::cout << " EResult=" << static_cast<int>(event->m_eResult)
+                      << " gameID=" << event->m_nGameID
+                      << " gameMatches=" << (event->m_nGameID == kExampleApp);
+        } else {
+            std::cout << " resultPayload=unavailable";
+        }
+        std::cout << '\n';
     }
 };
 }
@@ -73,6 +84,8 @@ int main() {
         SteamAPI_RunCallbacks();
         std::this_thread::sleep_for(std::chrono::milliseconds(25));
     }
+    std::cout << "Delivery: players=" << ref.playersDelivered
+              << " percentages=" << ref.percentagesDelivered << '\n';
     std::cout << "Summary: playersSuccess=" << ref.playersOK
               << " percentagesSuccess=" << ref.percentagesOK << '\n';
     return ref.playersOK && ref.percentagesOK ? 0 : 4;
