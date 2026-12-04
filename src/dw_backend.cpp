@@ -4,6 +4,7 @@
 #include "offline_services.h"
 #include "offline_auth.h"
 #include "offline_platform.h"
+#include "steam_achievement_diagnostics.h"
 
 #include "log.h"
 
@@ -496,6 +497,14 @@ DWORD WINAPI DiagnosticsThread(void*) {
     std::uint8_t lastSteamInitialized = 0xFF;
     std::uint8_t lastCanPlayCached = 0xFF;
     ULONGLONG lastSnapshot{};
+    std::error_code achievementMarkerError;
+    const bool achievementDiagnostics = std::filesystem::exists(
+        DataRoot() / L"steam-achievement-diagnostics.enabled", achievementMarkerError);
+    std::error_code awardMarkerError;
+    const bool awardObserver = achievementDiagnostics && std::filesystem::exists(
+        DataRoot() / L"steam-award-observer.enabled", awardMarkerError);
+    bool awardObserverAttempted = false;
+    std::optional<achievements::Snapshot> lastAchievementSnapshot;
     for (;;) {
         int live{}, dw{}, signin{}, ticket{};
         std::uint32_t clientFlags{};
@@ -532,6 +541,22 @@ DWORD WINAPI DiagnosticsThread(void*) {
         const auto tick=GetTickCount64();
         if(tick-lastSnapshot>=5000 || (GetAsyncKeyState(VK_F10)&1)) {
             lastSnapshot=tick;
+            if (achievementDiagnostics && steamInitialized) {
+                const auto snapshot = achievements::ReadNativeSnapshot();
+                if (!lastAchievementSnapshot || snapshot != *lastAchievementSnapshot) {
+                    Log("steam-achievements: %s interface=%s total=%u readable=%u unlocked=%u (local cache only)",
+                        achievements::StateName(snapshot.state), achievements::InterfaceName(snapshot.interface),
+                        snapshot.total, snapshot.readable, snapshot.unlocked);
+                    lastAchievementSnapshot = snapshot;
+                }
+                if (awardObserver && !awardObserverAttempted &&
+                    snapshot.state == achievements::State::Ready) {
+                    awardObserverAttempted = true;
+                    Log("steam-award-observer: %s", achievements::RegisterNativeAwardObserver() ?
+                        "registration requested; observing native callbacks only" :
+                        "not registered (unsupported context)");
+                }
+            }
             std::vector<std::pair<SOCKET,std::shared_ptr<LocalServer>>> sockets;
             {std::lock_guard lock(g_socketMutex);for(const auto& entry:g_sockets)sockets.push_back({entry.first,entry.second.server});}
             for(const auto& entry:sockets)entry.second->Dump(entry.first);

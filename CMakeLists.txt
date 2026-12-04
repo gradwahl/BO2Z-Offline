@@ -13,7 +13,7 @@ set(WITH_GMP OFF CACHE BOOL "" FORCE)
 set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 add_subdirectory(external/libtomcrypt EXCLUDE_FROM_ALL)
 set(STORAGE src/offline_storage.cpp src/offline_protocol.cpp src/log.cpp)
-set(BACKEND src/dw_backend.cpp src/offline_auth.cpp src/offline_services.cpp src/offline_session.cpp ${STORAGE})
+set(BACKEND src/steam_achievement_diagnostics.cpp src/dw_backend.cpp src/offline_auth.cpp src/offline_services.cpp src/offline_session.cpp ${STORAGE})
 add_library(bo2offlineop SHARED src/module.cpp src/module.def src/module.rc ${BACKEND})
 set_target_properties(bo2offlineop PROPERTIES OUTPUT_NAME "BO2Z-Offline")
 target_include_directories(bo2offlineop PRIVATE src)
@@ -27,9 +27,14 @@ set_target_properties(BO2ZOfflineLauncher PROPERTIES OUTPUT_NAME "BO2Z-Offline-L
 target_compile_definitions(BO2ZOfflineLauncher PRIVATE UNICODE _UNICODE)
 target_link_libraries(BO2ZOfflineLauncher PRIVATE gdiplus ole32 shell32 comctl32 bcrypt)
 set(Z external/zlib)
+# Generate the default configuration from the vendored zlib template.
+# zconf.h is intentionally ignored upstream; keep generated files out of source.
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/rank_zlib_config")
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/${Z}/zconf.h.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/rank_zlib_config/zconf.h" COPYONLY)
 add_library(rank_zlib STATIC ${Z}/adler32.c ${Z}/crc32.c ${Z}/deflate.c ${Z}/trees.c
   ${Z}/zutil.c ${Z}/inflate.c ${Z}/inftrees.c ${Z}/inffast.c ${Z}/compress.c)
-target_include_directories(rank_zlib PUBLIC ${Z})
+target_include_directories(rank_zlib PUBLIC ${Z} "${CMAKE_CURRENT_BINARY_DIR}/rank_zlib_config")
 target_link_libraries(bo2offlineop PRIVATE rank_zlib advapi32)
 enable_testing()
 add_executable(dw_backend_tests tests/dw_backend_tests.cpp ${BACKEND})
@@ -67,3 +72,8 @@ target_compile_definitions(isolated_profile_tests PRIVATE OFFLINE_STORAGE_TEST)
 target_link_libraries(isolated_profile_tests PRIVATE bcrypt libtomcrypt)
 add_test(NAME isolated_profiles COMMAND isolated_profile_tests)
 set_tests_properties(isolated_profiles PROPERTIES TIMEOUT 30)
+
+add_executable(steam_achievement_diagnostics_tests tests/steam_achievement_diagnostics_tests.cpp)
+target_include_directories(steam_achievement_diagnostics_tests PRIVATE src)
+add_test(NAME steam_achievement_diagnostics COMMAND steam_achievement_diagnostics_tests)
+set_tests_properties(steam_achievement_diagnostics PROPERTIES TIMEOUT 10)
