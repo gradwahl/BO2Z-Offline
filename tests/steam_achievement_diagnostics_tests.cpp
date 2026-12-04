@@ -1,5 +1,6 @@
 #include "steam_achievement_diagnostics.h"
 #include "steam_achievement_legacy.h"
+#include "steam_achievement_callbacks.h"
 #include <iostream>
 #include <cstring>
 using namespace bo2lan::achievements;
