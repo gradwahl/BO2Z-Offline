@@ -115,3 +115,37 @@ registration and dispatch using the official SDK, not modifications to a
 restricted game session. Do not award or reset any production achievements
 as part of this validation. Keep the draft experimental until independently
 reviewed.
+
+## Live SDK reference (separate executable)
+
+The Windows mock tests passed 9/9, including simulated callback dispatch.
+The next optional diagnostic uses Valve's official SDK and its Spacewar
+example application (480), in an independent Win32 console program.
+It uses the SDK's own CCallResult and callback pump to read current-player
+counts and global achievement percentages. It never writes user stats or
+awards achievements, never loads BO2, and does not use the legacy observer.
+It stops if initialization, sample access, or online sign-in fails.
+
+Download the SDK from [Valve's SDK page](https://partner.steamgames.com/doc/sdk)
+if you have access, and extract it outside the game folder. With the SDK
+root pointing at its extracted `sdk` directory, run from this repository:
+
+```powershell
+cmake -S tools/steamworks-reference -B build/steamworks-reference -A Win32 "-DSTEAMWORKS_SDK_ROOT=C:/steamworks/sdk"
+cmake --build build/steamworks-reference --config Release
+Push-Location build/steamworks-reference/Release
+.\steamworks_reference.exe
+Pop-Location
+```
+
+Use the SDK's supplied sample context only. Steam must be running online.
+Do not copy this test, its DLL or sample appid file into a game directory.
+No normal BO2 build or packaging step is required. The reference is not part
+of the default build, CTest suite, or release packaging. This diagnostic
+uses a modern SDK, so successful delivery does not establish the old
+BO2 callback ABI, game eligibility, or achievement synchronization.
+If SDK access is unavailable, record that limitation rather than substituting
+unofficial binaries or altering Steam's restrictions.
+
+See [Valve's Spacewar example](https://partner.steamgames.com/doc/sdk/api/example)
+and [Steamworks API overview](https://partner.steamgames.com/doc/sdk/api).
