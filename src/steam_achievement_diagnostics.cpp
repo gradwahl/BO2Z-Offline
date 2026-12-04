@@ -1,5 +1,7 @@
 #include "steam_achievement_diagnostics.h"
 #include "steam_achievement_legacy.h"
+#include "steam_achievement_callbacks.h"
+#include "log.h"
 #include <windows.h>
 
 namespace bo2lan::achievements {
@@ -43,6 +45,53 @@ bool IsKnownLegacy(HMODULE module) noexcept {
         reinterpret_cast<const unsigned char*>(GetProcAddress(module, "SteamUtils")) == base + 0x2BC0;
 }
 
+#if defined(_MSC_VER) && defined(_M_IX86)
+// Exact CCallbackBase ABI for this retail Steam library. Do not add a virtual
+// destructor: Steam invokes these three slots. No callback pump is installed.
+class CallbackBase {
+public:
+    virtual void Run(void*) = 0;
+    virtual void Run(void*, bool, std::uint64_t) = 0;
+    virtual int GetCallbackSizeBytes() = 0;
+protected:
+    std::uint8_t flags_ = 0;
+    int callback_ = 0;
+};
+static_assert(sizeof(CallbackBase) == 12);
+template<int Id, class Payload>
+class Observer final : public CallbackBase {
+public:
+    void Run(void* p) override {
+        const auto e = callbacks::Decode(Id, p, sizeof(Payload));
+        switch (e.kind) {
+        case callbacks::Kind::StatsReceived:
+            Log("steam-award-observer: UserStatsReceived result=%d", e.result); break;
+        case callbacks::Kind::StatsStored:
+            Log("steam-award-observer: UserStatsStored result=%d", e.result); break;
+        case callbacks::Kind::AchievementStored:
+            Log("steam-award-observer: UserAchievementStored zero-progress notification (not proof of server sync)"); break;
+        case callbacks::Kind::AchievementProgress:
+            Log("steam-award-observer: UserAchievementStored progress=%u/%u", e.current, e.maximum); break;
+        default: break;
+        }
+    }
+    void Run(void* p, bool failed, std::uint64_t) override {
+        if (failed) {
+            Log("steam-award-observer: callback=%d IO failure", Id);
+            return;
+        }
+        Run(p);
+    }
+    int GetCallbackSizeBytes() override { return sizeof(Payload); }
+};
+// Static, trivially destructible observers: the existing module and its
+// diagnostics worker live for the duration of the process. The module is
+// pinned before registration to avoid dangling callbacks if unloaded.
+Observer<callbacks::kReceived, callbacks::Received> g_received;
+Observer<callbacks::kStored, callbacks::Stored> g_stored;
+Observer<callbacks::kAchievement, callbacks::Achievement> g_achievement;
+#endif
+
 Snapshot ReadLegacy(HMODULE module) noexcept {
 #if defined(_MSC_VER) && defined(_M_IX86)
     if (!IsKnownLegacy(module)) return {};
@@ -57,6 +106,33 @@ Snapshot ReadLegacy(HMODULE module) noexcept {
     return {};
 #endif
 }
+}
+
+bool RegisterNativeAwardObserver() noexcept {
+#if defined(_MSC_VER) && defined(_M_IX86)
+    ModuleReference steam;
+    if (!GetModuleHandleExW(0, L"steam_api.dll", &steam.module) ||
+        !IsKnownLegacy(steam.module)) return false;
+    const auto utils = Export<Accessor>(steam.module, "SteamUtils");
+    if (!utils) return false;
+    auto* u = utils();
+    if (!u || legacy::App(u) != kZombiesAppId) return false;
+    using Register = void (__cdecl*)(CallbackBase*, int);
+    const auto reg = Export<Register>(steam.module, "SteamAPI_RegisterCallback");
+    if (!reg) return false;
+    HMODULE self{};
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+        GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<LPCWSTR>(&g_received),
+        &self)) return false;
+    // Called once by the opt-in diagnostics worker after a readable snapshot.
+    // Steam owns callback dispatch; no additional calls to RunCallbacks.
+    reg(&g_received, callbacks::kReceived);
+    reg(&g_stored, callbacks::kStored);
+    reg(&g_achievement, callbacks::kAchievement);
+    return true;
+#else
+    return false;
+#endif
 }
 
 Snapshot ReadNativeSnapshot() noexcept {

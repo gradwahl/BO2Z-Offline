@@ -38,6 +38,25 @@ struct FakeLegacyStats {
 };
 #endif
 int main() {
+    using namespace callbacks;
+    Received received{kZombiesAppId, 1, 123};
+    CHECK(Decode(kReceived, &received, sizeof(received)).kind == Kind::StatsReceived);
+    CHECK(Decode(kReceived, &received, sizeof(received)).result == 1);
+    received.game = 202970;
+    CHECK(Decode(kReceived, &received, sizeof(received)).kind == Kind::Ignored);
+    Stored stored{kZombiesAppId, 8};
+    CHECK(Decode(kStored, &stored, sizeof(stored)).kind == Kind::StatsStored);
+    CHECK(Decode(kStored, &stored, sizeof(stored)).result == 8);
+    CHECK(Decode(kStored, &stored, sizeof(stored)-1).kind == Kind::Ignored);
+    CHECK(Decode(kStored, nullptr, sizeof(stored)).kind == Kind::Ignored);
+    Achievement achievement{};
+    achievement.game = kZombiesAppId;
+    CHECK(Decode(kAchievement, &achievement, sizeof(achievement)).kind == Kind::AchievementStored);
+    achievement.current = 1; achievement.maximum = 3;
+    auto progress = Decode(kAchievement, &achievement, sizeof(achievement));
+    CHECK(progress.kind == Kind::AchievementProgress && progress.current == 1 && progress.maximum == 3);
+    achievement.game = 202970;
+    CHECK(Decode(kAchievement, &achievement, sizeof(achievement)).kind == Kind::Ignored);
     Fake f;
     ReadApi api{&f, Count, Name, Get};
     CHECK(ReadSnapshot(202970, api).state == State::WrongApp);

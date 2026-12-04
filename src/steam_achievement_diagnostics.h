@@ -73,4 +73,7 @@ inline const char* StateName(State state) noexcept {
 // Queries only the original loaded DLL. Never initializes Steam, swaps DLLs,
 // changes a Steam ID or App ID, or awards/stores achievements.
 Snapshot ReadNativeSnapshot() noexcept;
+// Register passive process-lifetime notifications, once after Steam init.
+// No write, request, retry, hook, or callback pump is installed.
+bool RegisterNativeAwardObserver() noexcept;
 } // namespace bo2lan::achievements

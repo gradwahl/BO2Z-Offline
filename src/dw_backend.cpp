@@ -500,6 +500,10 @@ DWORD WINAPI DiagnosticsThread(void*) {
     std::error_code achievementMarkerError;
     const bool achievementDiagnostics = std::filesystem::exists(
         DataRoot() / L"steam-achievement-diagnostics.enabled", achievementMarkerError);
+    std::error_code awardMarkerError;
+    const bool awardObserver = achievementDiagnostics && std::filesystem::exists(
+        DataRoot() / L"steam-award-observer.enabled", awardMarkerError);
+    bool awardObserverAttempted = false;
     std::optional<achievements::Snapshot> lastAchievementSnapshot;
     for (;;) {
         int live{}, dw{}, signin{}, ticket{};
@@ -544,6 +548,13 @@ DWORD WINAPI DiagnosticsThread(void*) {
                         achievements::StateName(snapshot.state), achievements::InterfaceName(snapshot.interface),
                         snapshot.total, snapshot.readable, snapshot.unlocked);
                     lastAchievementSnapshot = snapshot;
+                }
+                if (awardObserver && !awardObserverAttempted &&
+                    snapshot.state == achievements::State::Ready) {
+                    awardObserverAttempted = true;
+                    Log("steam-award-observer: %s", achievements::RegisterNativeAwardObserver() ?
+                        "registration requested; observing native callbacks only" :
+                        "not registered (unsupported context)");
                 }
             }
             std::vector<std::pair<SOCKET,std::shared_ptr<LocalServer>>> sockets;

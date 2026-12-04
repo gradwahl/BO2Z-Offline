@@ -42,10 +42,10 @@ this patch. Public matchmaking remains out of scope.
 
 ## Remaining work before claiming support
 
-- Live-test the legacy adapter on the observed retail DLL (`503D489B`,
-  `STEAMUSERSTATS_INTERFACE_VERSION011`, `SteamUtils005`). The initial runtime
-  report established that modern flat exports are absent; the new adapter
-  has not yet been tested against real Steam.
+- Initial live test of the legacy adapter read 50/50 states with 0 unlocked.
+  A subsequent solo challenge test did not change the cache, and the Steam
+  client log reported no upload needed at game exit. This does not prove
+  which award-stage decision prevented the unlock.
 - Run a controlled live gameplay test and confirm native achievement state
   changes and Steam synchronization. If the native game does not award
   achievements in solo offline mode, investigate the game's normal award
@@ -59,3 +59,31 @@ References: [Steamworks ISteamUserStats](https://partner.steamgames.com/doc/api/
 and [Valve's versioned flat API declarations](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/steam/steam_api_flat.h).
 
 Historical interface layouts: [ISteamUserStats011](https://github.com/SteamRE/open-steamworks/blob/master/Open%20Steamworks/ISteamUserStats011.h) and [ISteamUtils005](https://github.com/SteamRE/open-steamworks/blob/master/Open%20Steamworks/ISteamUtils005.h). The adapter contains only read-only method calls, not the full headers.
+
+## Optional native notification observer (experimental)
+
+Keep the original diagnostics marker and add `steam-award-observer.enabled`
+in the same data directory before launch. On the first readable snapshot for
+the verified legacy DLL and Zombies app, the worker requests registration of
+three ordinary Steam callbacks. Remove the second marker and restart to disable.
+
+- `UserStatsReceived result=N`: retrieval notification.
+- `UserStatsStored result=N`: storage notification (1 is OK, other values
+  are Steam EResult codes; not necessarily proof of a new award).
+- `UserAchievementStored`: either zero-progress stored notification or
+  progress notification. Neither alone proves server-side synchronization.
+
+This observer does not intercept SetAchievement or StoreStats, see their
+immediate return values, request stats, write stats, pump callbacks, or change
+eligibility or enforcement. Absence of a notification cannot prove absence
+of a call, especially before registration, when offline or after shutdown.
+It does not log user IDs or achievement names. Registration is requested once
+from the diagnostic worker; legacy thread compatibility is not established.
+The existing module has no explicit teardown, so the observers and module
+remain resident until the process exits. This is an opt-in experiment, not
+production support; stop and remove the marker if instability occurs.
+A controlled test on an authorized, unmodified game session remains the
+appropriate reference for native award behavior.
+
+Historical callback layouts: [CCallback.h](https://github.com/SteamRE/open-steamworks/blob/master/Open%20Steamworks/CCallback.h)
+and [UserStatsCommon.h](https://github.com/SteamRE/open-steamworks/blob/master/Open%20Steamworks/UserStatsCommon.h).
