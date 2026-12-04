@@ -87,3 +87,31 @@ appropriate reference for native award behavior.
 
 Historical callback layouts: [CCallback.h](https://github.com/SteamRE/open-steamworks/blob/master/Open%20Steamworks/CCallback.h)
 and [UserStatsCommon.h](https://github.com/SteamRE/open-steamworks/blob/master/Open%20Steamworks/UserStatsCommon.h).
+
+## Controlled callback test
+
+The December 4 live session requested callback registration and read 50/50
+achievement states, all locked. No relevant notifications appeared in the
+game log; the Steam client reported no upload needed on exit. Registration
+returning does not establish successful dispatch.
+
+The standalone `steam_achievement_diagnostics_tests` executable now invokes
+the same observer template through its callback base using an in-process
+fake dispatcher. It checks the callback sizes, both virtual Run overloads,
+application filtering, null input, error notifications, and progress/storage
+classification. No Steam client, game process, real registration or writes
+are involved. Run:
+
+```powershell
+cmake --build build --config Release --target steam_achievement_diagnostics_tests
+ctest --test-dir build -C Release -R "^steam_achievement_diagnostics$" -V
+```
+
+Passing establishes local observer behavior, not binary compatibility with
+Steam's actual dispatcher, successful real registration, or eligibility for
+awards. A supported live reference requires an authorized Steamworks SDK
+sample or developer-owned test application. Compare its ordinary callback
+registration and dispatch using the official SDK, not modifications to a
+restricted game session. Do not award or reset any production achievements
+as part of this validation. Keep the draft experimental until independently
+reviewed.

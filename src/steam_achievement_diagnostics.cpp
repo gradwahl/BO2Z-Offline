@@ -1,6 +1,6 @@
 #include "steam_achievement_diagnostics.h"
 #include "steam_achievement_legacy.h"
-#include "steam_achievement_callbacks.h"
+#include "steam_achievement_observer.h"
 #include "log.h"
 #include <windows.h>
 
@@ -46,50 +46,31 @@ bool IsKnownLegacy(HMODULE module) noexcept {
 }
 
 #if defined(_MSC_VER) && defined(_M_IX86)
-// Exact CCallbackBase ABI for this retail Steam library. Do not add a virtual
-// destructor: Steam invokes these three slots. No callback pump is installed.
-class CallbackBase {
-public:
-    virtual void Run(void*) = 0;
-    virtual void Run(void*, bool, std::uint64_t) = 0;
-    virtual int GetCallbackSizeBytes() = 0;
-protected:
-    std::uint8_t flags_ = 0;
-    int callback_ = 0;
-};
-static_assert(sizeof(CallbackBase) == 12);
-template<int Id, class Payload>
-class Observer final : public CallbackBase {
-public:
-    void Run(void* p) override {
-        const auto e = callbacks::Decode(Id, p, sizeof(Payload));
-        switch (e.kind) {
-        case callbacks::Kind::StatsReceived:
-            Log("steam-award-observer: UserStatsReceived result=%d", e.result); break;
-        case callbacks::Kind::StatsStored:
-            Log("steam-award-observer: UserStatsStored result=%d", e.result); break;
-        case callbacks::Kind::AchievementStored:
-            Log("steam-award-observer: UserAchievementStored zero-progress notification (not proof of server sync)"); break;
-        case callbacks::Kind::AchievementProgress:
-            Log("steam-award-observer: UserAchievementStored progress=%u/%u", e.current, e.maximum); break;
-        default: break;
-        }
+// Keep the same logging behavior; shared observer implementation is now
+// covered by the standalone fake-dispatch tests.
+void LogAwardEvent(int id, const callbacks::Event& e, bool failed) {
+    if (failed) {
+        Log("steam-award-observer: callback=%d IO failure", id);
+        return;
     }
-    void Run(void* p, bool failed, std::uint64_t) override {
-        if (failed) {
-            Log("steam-award-observer: callback=%d IO failure", Id);
-            return;
-        }
-        Run(p);
+    switch (e.kind) {
+    case callbacks::Kind::StatsReceived:
+        Log("steam-award-observer: UserStatsReceived result=%d", e.result); break;
+    case callbacks::Kind::StatsStored:
+        Log("steam-award-observer: UserStatsStored result=%d", e.result); break;
+    case callbacks::Kind::AchievementStored:
+        Log("steam-award-observer: UserAchievementStored zero-progress notification (not proof of server sync)"); break;
+    case callbacks::Kind::AchievementProgress:
+        Log("steam-award-observer: UserAchievementStored progress=%u/%u", e.current, e.maximum); break;
+    default: break;
     }
-    int GetCallbackSizeBytes() override { return sizeof(Payload); }
-};
+}
 // Static, trivially destructible observers: the existing module and its
 // diagnostics worker live for the duration of the process. The module is
 // pinned before registration to avoid dangling callbacks if unloaded.
-Observer<callbacks::kReceived, callbacks::Received> g_received;
-Observer<callbacks::kStored, callbacks::Stored> g_stored;
-Observer<callbacks::kAchievement, callbacks::Achievement> g_achievement;
+callbacks::Observer<callbacks::kReceived, callbacks::Received, LogAwardEvent> g_received;
+callbacks::Observer<callbacks::kStored, callbacks::Stored, LogAwardEvent> g_stored;
+callbacks::Observer<callbacks::kAchievement, callbacks::Achievement, LogAwardEvent> g_achievement;
 #endif
 
 Snapshot ReadLegacy(HMODULE module) noexcept {
@@ -117,7 +98,7 @@ bool RegisterNativeAwardObserver() noexcept {
     if (!utils) return false;
     auto* u = utils();
     if (!u || legacy::App(u) != kZombiesAppId) return false;
-    using Register = void (__cdecl*)(CallbackBase*, int);
+    using Register = void (__cdecl*)(callbacks::CallbackBase*, int);
     const auto reg = Export<Register>(steam.module, "SteamAPI_RegisterCallback");
     if (!reg) return false;
     HMODULE self{};
