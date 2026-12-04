@@ -153,3 +153,48 @@ and [Steamworks API overview](https://partner.steamgames.com/doc/sdk/api).
 ### Live reference result (December 4)
 
 The first Windows run initialized AppID 480 online and delivered both asynchronous call results without I/O errors. Current player count succeeded; global achievement percentages did not meet the success check. SDK payload sizes of 24, 16 and 152 bytes matched the legacy layout assumptions but do not prove full ABI compatibility. The reference now logs raw EResult and game ID when available, plus separate delivery indicators. Rebuild just the standalone tool. No game binaries, account restrictions or achievement state are changed. The sample's global stats result does not establish the cause of BO2's offline achievement behavior.
+
+### Reference retest
+
+A subsequent Windows reference run reported AppID 480 online, both callbacks
+delivered, EResult 1, matching game ID 480, and zero I/O failures. Both
+reference requests succeeded. The earlier unsuccessful percentages result
+was not reproduced; its exact cause remains unknown. The modern SDK
+reference is complete. The legacy observer's actual dispatch remains
+unverified.
+
+## Unmodified local-game comparison
+
+Before further implementation, establish what BO2 itself does in its
+permitted built-in Local mode, without the offline launcher or injected
+module. Use the original Steam installation and the normal Steam launch
+path. Do not attempt to enter restricted matchmaking or override a refusal.
+If Local mode is unavailable, record that limitation and stop.
+
+1. Exit the game and offline launcher. Use Steam Offline Mode for the
+   comparison with the previous offline test.
+2. Record the start time with `$start = Get-Date`.
+3. Launch normally through Steam. If offered, choose built-in Local,
+   TranZit, Original difficulty. Attempt the same Denizen challenge through
+   normal gameplay. Do not use mods, consoles or achievement-writing tools.
+4. Exit normally. Return Steam to Online Mode, note the profile achievement
+   count and record `$end = Get-Date`.
+5. From the repository run the read-only log summary:
+
+   ```powershell
+   .\tools\summarize-steam-stats.ps1 -Start $start -End $end
+   ```
+
+The optional `-LogPath` parameter accepts the actual Steam stats log
+location if the default installation path differs. Only timestamps and
+predefined categories are printed; unrelated apps and raw log contents
+are not included. The script does not write files or change Steam state.
+
+This is a comparison, not an exact equivalent of the mod's local-backend
+session: built-in Local mode may have different achievement eligibility.
+A successful native unlock would show that particular supported mode can
+award it. An unsuccessful native test would not isolate VAC, offline
+eligibility, game logic, or client storage as the cause. Do not infer that
+a server restriction should be circumvented. If a baseline is unavailable
+or both tests fail, report achievement support as unverified rather than
+ship an unlock implementation.
